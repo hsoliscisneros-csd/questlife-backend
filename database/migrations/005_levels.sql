@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS levels (
+  level SMALLINT PRIMARY KEY,
+  xp_required INTEGER NOT NULL,
+  title VARCHAR(50)
+);

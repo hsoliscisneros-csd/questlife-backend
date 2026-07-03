@@ -1,0 +1,1491 @@
+openapi: 3.0.3
+info:
+  title: QuestLife API
+  description: |
+    API REST para QuestLife — RPG de productividad.
+
+    **Documentación relacionada:**
+    - [Plan de implementación](../plan-implementacion.md)
+    - [Backend](../backend-implementacion.md)
+    - [Base de datos](../bd/plan-base-datos.md)
+
+    Cada operación indica su fase de implementación en la descripción.
+
+    **Autenticación:** JWT Bearer en header `Authorization: Bearer <token>`.
+    Excepción: `POST /auth/login` y `POST /auth/register`.
+
+    **Reportes y cards:** el backend solo devuelve JSON estructurado.
+    El frontend renderiza gráficas y cards.
+  version: 0.2.0
+  contact:
+    name: QuestLife Team
+
+servers:
+  - url: http://localhost:3000/api
+    description: Desarrollo local
+
+tags:
+  - name: Health
+    description: "[Fase 0] Estado del servicio"
+  - name: Auth
+    description: "[Fase 1] Registro, login y sesión JWT"
+  - name: Users
+    description: "[Fase 1] Perfil y avatar del usuario"
+  - name: Tasks
+    description: "[Fase 2] Gestión de tareas y XP"
+  - name: Habits
+    description: "[Fase 2] Hábitos y rachas"
+  - name: Projects
+    description: "[Fase 2] Proyectos y agrupación"
+  - name: Missions
+    description: "[Fase 3] Misiones diarias, semanales y mensuales"
+  - name: Achievements
+    description: "[Fase 3] Logros e insignias"
+  - name: Rewards
+    description: "[Fase 3] Tienda de recompensas"
+  - name: Inventory
+    description: "[Fase 3] Inventario del usuario"
+  - name: Reports
+    description: "[Fase 4] Datos para gráficas (sin renderizado)"
+  - name: Cards
+    description: "[Fase 4] Métricas resumidas para dashboard"
+  - name: Notifications
+    description: "[Fase 5] Avisos y recordatorios"
+  - name: Admin
+    description: "[Fase 5] Panel administrativo (rol admin)"
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Estado del servicio
+      description: "[Fase 0] Verifica que el backend está en ejecución."
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: Servicio operativo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar usuario
+      description: "[Fase 1] Crea cuenta y devuelve JWT."
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      description: "[Fase 1] Autenticación con email y contraseña. Devuelve JWT."
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login exitoso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/profile:
+    get:
+      tags: [Auth]
+      summary: Perfil autenticado
+      description: "[Fase 1] Datos del usuario según JWT."
+      operationId: getAuthProfile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Obtener mi perfil
+      description: "[Fase 1] Perfil completo con progreso gamificado."
+      operationId: getMyProfile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Users]
+      summary: Actualizar mi perfil
+      description: "[Fase 1] Actualiza nombre y preferencias básicas."
+      operationId: updateMyProfile
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Perfil actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me/avatar:
+    patch:
+      tags: [Users]
+      summary: Actualizar avatar
+      description: "[Fase 1] Personalización visual del personaje."
+      operationId: updateMyAvatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarUpdate'
+      responses:
+        '200':
+          description: Avatar actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAvatar'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: Listar tareas
+      description: "[Fase 2] Lista tareas del usuario autenticado."
+      operationId: listTasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lista de tareas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Tasks]
+      summary: Crear tarea
+      description: "[Fase 2] Nueva tarea con XP configurable."
+      operationId: createTask
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: Tarea creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /tasks/{id}:
+    get:
+      tags: [Tasks]
+      summary: Obtener tarea
+      operationId: getTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Tarea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Tasks]
+      summary: Actualizar tarea (completo)
+      operationId: updateTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Tasks]
+      summary: Actualizar tarea (parcial)
+      operationId: patchTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Tasks]
+      summary: Eliminar tarea
+      operationId: deleteTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Eliminada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tasks/{id}/complete:
+    patch:
+      tags: [Tasks]
+      summary: Completar tarea
+      description: "[Fase 2] Marca completada, otorga XP y monedas."
+      operationId: completeTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Tarea completada con recompensas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteTaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /habits:
+    get:
+      tags: [Habits]
+      summary: Listar hábitos
+      description: "[Fase 2] Hábitos activos del usuario."
+      operationId: listHabits
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de hábitos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Habit'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Habits]
+      summary: Crear hábito
+      operationId: createHabit
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HabitCreate'
+      responses:
+        '201':
+          description: Hábito creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /habits/{id}:
+    get:
+      tags: [Habits]
+      summary: Obtener hábito
+      operationId: getHabit
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Hábito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Habits]
+      summary: Actualizar hábito
+      operationId: updateHabit
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HabitCreate'
+      responses:
+        '200':
+          description: Hábito actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Habit'
+    delete:
+      tags: [Habits]
+      summary: Eliminar hábito
+      operationId: deleteHabit
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Eliminado
+
+  /habits/{id}/log:
+    post:
+      tags: [Habits]
+      summary: Registrar cumplimiento diario
+      description: "[Fase 2] Registra hábito para una fecha. Actualiza racha y XP."
+      operationId: logHabit
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HabitLogCreate'
+      responses:
+        '200':
+          description: Registro guardado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HabitLogResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /projects:
+    get:
+      tags: [Projects]
+      summary: Listar proyectos
+      operationId: listProjects
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de proyectos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+    post:
+      tags: [Projects]
+      summary: Crear proyecto
+      operationId: createProject
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+      responses:
+        '201':
+          description: Proyecto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+
+  /projects/{id}:
+    get:
+      tags: [Projects]
+      summary: Obtener proyecto
+      operationId: getProject
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Proyecto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+    put:
+      tags: [Projects]
+      summary: Actualizar proyecto
+      operationId: updateProject
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+      responses:
+        '200':
+          description: Proyecto actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+    delete:
+      tags: [Projects]
+      summary: Eliminar proyecto
+      operationId: deleteProject
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '204':
+          description: Eliminado
+
+  /missions:
+    get:
+      tags: [Missions]
+      summary: Listar plantillas de misiones
+      description: "[Fase 3] Catálogo de misiones disponibles."
+      operationId: listMissionTemplates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Plantillas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MissionTemplate'
+
+  /missions/active:
+    get:
+      tags: [Missions]
+      summary: Misiones activas del usuario
+      description: "[Fase 3] Instancias en curso (diaria, semanal, mensual)."
+      operationId: listActiveMissions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Misiones activas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserMission'
+
+  /achievements:
+    get:
+      tags: [Achievements]
+      summary: Catálogo de logros
+      description: "[Fase 3] Todos los logros del sistema."
+      operationId: listAchievements
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logros
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Achievement'
+
+  /achievements/mine:
+    get:
+      tags: [Achievements]
+      summary: Mis logros desbloqueados
+      operationId: listMyAchievements
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logros del usuario
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserAchievement'
+
+  /rewards:
+    get:
+      tags: [Rewards]
+      summary: Catálogo de tienda
+      description: "[Fase 3] Recompensas disponibles para comprar."
+      operationId: listRewards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Recompensas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reward'
+
+  /rewards/{id}/purchase:
+    post:
+      tags: [Rewards]
+      summary: Comprar recompensa
+      description: "[Fase 3] Descuenta monedas y añade al inventario."
+      operationId: purchaseReward
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Compra exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /inventory:
+    get:
+      tags: [Inventory]
+      summary: Mi inventario
+      description: "[Fase 3] Objetos adquiridos por el usuario."
+      operationId: listInventory
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Inventario
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryItem'
+
+  /inventory/{id}/equip:
+    patch:
+      tags: [Inventory]
+      summary: Equipar objeto
+      operationId: equipInventoryItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Objeto equipado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItem'
+
+  /reports/xp:
+    get:
+      tags: [Reports]
+      summary: Reporte de XP
+      description: |
+        [Fase 4] Serie temporal de XP ganado.
+        El frontend renderiza la gráfica; el backend solo devuelve JSON.
+      operationId: getXpReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+      responses:
+        '200':
+          description: Datos para gráfica de línea
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartData'
+
+  /reports/tasks:
+    get:
+      tags: [Reports]
+      summary: Reporte de tareas
+      description: "[Fase 4] Tareas completadas vs pendientes por período."
+      operationId: getTasksReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Datos para gráfica de barras
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartData'
+
+  /reports/habits:
+    get:
+      tags: [Reports]
+      summary: Reporte de hábitos
+      description: "[Fase 4] Porcentaje de cumplimiento de hábitos."
+      operationId: getHabitsReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+      responses:
+        '200':
+          description: Datos para gráfica circular
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartData'
+
+  /reports/productivity:
+    get:
+      tags: [Reports]
+      summary: Resumen de productividad
+      operationId: getProductivityReport
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+      responses:
+        '200':
+          description: Resumen combinado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartData'
+
+  /reports/activity-history:
+    get:
+      tags: [Reports]
+      summary: Historial de actividades
+      operationId: getActivityHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Historial paginado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityHistoryResponse'
+
+  /cards/dashboard:
+    get:
+      tags: [Cards]
+      summary: Cards del dashboard
+      description: |
+        [Fase 4] Métricas resumidas para el dashboard.
+        El frontend renderiza las cards; el backend solo devuelve JSON.
+      operationId: getDashboardCards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cards de resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardCardsResponse'
+
+  /cards/today:
+    get:
+      tags: [Cards]
+      summary: Métricas del día
+      operationId: getTodayCards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cards del día
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardCardsResponse'
+
+  /cards/gamification:
+    get:
+      tags: [Cards]
+      summary: Cards de gamificación
+      description: "[Fase 4] XP, nivel, monedas y racha."
+      operationId: getGamificationCards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cards RPG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardCardsResponse'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Listar notificaciones
+      description: "[Fase 5] Avisos del usuario."
+      operationId: listNotifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Notificaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Marcar como leída
+      operationId: markNotificationRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          description: Notificación actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Listar usuarios (admin)
+      description: "[Fase 5] Solo rol admin."
+      operationId: adminListUsers
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuarios del sistema
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserPublic'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /cards/admin:
+    get:
+      tags: [Admin]
+      summary: Cards globales (admin)
+      description: "[Fase 5] Métricas globales de la plataforma."
+      operationId: getAdminCards
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cards administrativas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardCardsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token obtenido en POST /auth/login
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    StatusFilter:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [pending, completed, cancelled]
+    Period:
+      name: period
+      in: query
+      schema:
+        type: string
+        enum: [week, month, year]
+        default: week
+
+  responses:
+    Unauthorized:
+      description: Token ausente o inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Sin permisos (rol insuficiente)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Error de validación
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Credenciales inválidas
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+
+    RegisterRequest:
+      allOf:
+        - $ref: '#/components/schemas/LoginRequest'
+        - type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+              minLength: 2
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserPublic'
+
+    UserPublic:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+
+    UserProfile:
+      allOf:
+        - $ref: '#/components/schemas/UserPublic'
+        - type: object
+          properties:
+            progress:
+              $ref: '#/components/schemas/UserProgress'
+            avatar:
+              $ref: '#/components/schemas/UserAvatar'
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+
+    UserProgress:
+      type: object
+      properties:
+        totalXp:
+          type: integer
+        coins:
+          type: integer
+        globalStreak:
+          type: integer
+        level:
+          type: integer
+
+    UserAvatar:
+      type: object
+      properties:
+        head:
+          type: string
+        body:
+          type: string
+        armor:
+          type: string
+        accessory:
+          type: string
+
+    AvatarUpdate:
+      type: object
+      properties:
+        head:
+          type: string
+        body:
+          type: string
+        armor:
+          type: string
+        accessory:
+          type: string
+
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        difficulty:
+          type: integer
+          minimum: 1
+          maximum: 5
+        xpReward:
+          type: integer
+        coinReward:
+          type: integer
+        status:
+          type: string
+          enum: [pending, completed, cancelled]
+        dueDate:
+          type: string
+          format: date
+        completedAt:
+          type: string
+          format: date-time
+
+    TaskCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        difficulty:
+          type: integer
+          minimum: 1
+          maximum: 5
+        xpReward:
+          type: integer
+        projectId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        dueDate:
+          type: string
+          format: date
+
+    TaskUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+          enum: [pending, completed, cancelled]
+
+    CompleteTaskResponse:
+      type: object
+      properties:
+        task:
+          $ref: '#/components/schemas/Task'
+        xpGained:
+          type: integer
+        coinsGained:
+          type: integer
+        levelUp:
+          type: boolean
+
+    Habit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly]
+        xpReward:
+          type: integer
+        isActive:
+          type: boolean
+
+    HabitCreate:
+      type: object
+      required: [title, frequency]
+      properties:
+        title:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly]
+        xpReward:
+          type: integer
+
+    HabitLogCreate:
+      type: object
+      properties:
+        logDate:
+          type: string
+          format: date
+        completed:
+          type: boolean
+          default: true
+
+    HabitLogResponse:
+      type: object
+      properties:
+        logDate:
+          type: string
+          format: date
+        completed:
+          type: boolean
+        xpGained:
+          type: integer
+        streak:
+          type: integer
+
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum: [active, completed, archived]
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+
+    ProjectCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+
+    MissionTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [daily, weekly, monthly]
+        title:
+          type: string
+        targetValue:
+          type: integer
+        xpReward:
+          type: integer
+
+    UserMission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        progress:
+          type: integer
+        status:
+          type: string
+          enum: [active, completed, expired]
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+
+    Achievement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        badgeIcon:
+          type: string
+
+    UserAchievement:
+      type: object
+      properties:
+        achievement:
+          $ref: '#/components/schemas/Achievement'
+        unlockedAt:
+          type: string
+          format: date-time
+
+    Reward:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum: [cosmetic, badge, item]
+        priceCoins:
+          type: integer
+        isAvailable:
+          type: boolean
+
+    PurchaseResponse:
+      type: object
+      properties:
+        coinsSpent:
+          type: integer
+        item:
+          $ref: '#/components/schemas/InventoryItem'
+
+    InventoryItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rewardId:
+          type: string
+          format: uuid
+        isEquipped:
+          type: boolean
+        acquiredAt:
+          type: string
+          format: date-time
+
+    ChartDataset:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        data:
+          type: array
+          items:
+            type: number
+        value:
+          type: number
+
+    ChartData:
+      type: object
+      description: JSON listo para renderizar en Recharts (frontend)
+      properties:
+        chartType:
+          type: string
+          enum: [line, bar, pie]
+        period:
+          type: string
+        labels:
+          type: array
+          items:
+            type: string
+        datasets:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartDataset'
+        meta:
+          type: object
+          additionalProperties: true
+
+    SummaryCard:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        value:
+          oneOf:
+            - type: number
+            - type: string
+        subtitle:
+          type: string
+        icon:
+          type: string
+          description: Identificador semántico (task, xp, streak, level, coin)
+        trend:
+          type: object
+          properties:
+            direction:
+              type: string
+              enum: [up, down]
+            percent:
+              type: number
+        progress:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    DashboardCardsResponse:
+      type: object
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryCard'
+        generatedAt:
+          type: string
+          format: date-time
+
+    ActivityHistoryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              action:
+                type: string
+              entityType:
+                type: string
+              entityId:
+                type: string
+                format: uuid
+              createdAt:
+                type: string
+                format: date-time
+        page:
+          type: integer
+        total:
+          type: integer
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        message:
+          type: string
+        type:
+          type: string
+          enum: [reminder, achievement, mission]
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
