@@ -1,8 +1,10 @@
 export class TaskService {
-  constructor(db, taskRepository, xpService) {
+  constructor(db, taskRepository, xpService, missionService, achievementCheckerService) {
     this.db = db
     this.taskRepository = taskRepository
     this.xpService = xpService
+    this.missionService = missionService
+    this.achievementCheckerService = achievementCheckerService
   }
 
   async list(userId, { status } = {}) {
@@ -61,8 +63,19 @@ export class TaskService {
         },
         client
       )
+      const missionsCompleted = await this.missionService.onTaskCompleted(userId, client)
+      const achievementsUnlocked = await this.achievementCheckerService.checkAndUnlock(userId, client)
       await client.query('COMMIT')
-      return { task: saved.toJSON(), ...rewards }
+      return {
+        task: saved.toJSON(),
+        ...rewards,
+        missionsCompleted,
+        achievementsUnlocked: achievementsUnlocked.map((a) => ({
+          code: a.code,
+          title: a.title,
+          xpReward: a.xpReward,
+        })),
+      }
     } catch (err) {
       await client.query('ROLLBACK')
       throw err

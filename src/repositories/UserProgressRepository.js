@@ -54,4 +54,15 @@ export class UserProgressRepository {
       [userId]
     )
   }
+
+  async spendCoins(userId, amount, client = this.db) {
+    const { rows } = await client.query(
+      `UPDATE user_progress
+       SET coins = coins - $2, updated_at = NOW()
+       WHERE user_id = $1 AND coins >= $2
+       RETURNING *`,
+      [userId, amount]
+    )
+    return rows[0] ? UserProgress.fromRow(rows[0]) : null
+  }
 }

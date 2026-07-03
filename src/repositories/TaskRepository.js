@@ -91,4 +91,12 @@ export class TaskRepository {
     )
     return rowCount > 0
   }
+
+  async countCompletedByUserId(userId, client = this.db) {
+    const { rows } = await client.query(
+      `SELECT COUNT(*)::int AS count FROM tasks WHERE user_id = $1 AND status = 'completed'`,
+      [userId]
+    )
+    return rows[0]?.count ?? 0
+  }
 }

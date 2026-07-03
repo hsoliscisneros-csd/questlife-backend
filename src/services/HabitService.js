@@ -1,9 +1,10 @@
 export class HabitService {
-  constructor(db, habitRepository, habitLogRepository, xpService) {
+  constructor(db, habitRepository, habitLogRepository, xpService, achievementCheckerService) {
     this.db = db
     this.habitRepository = habitRepository
     this.habitLogRepository = habitLogRepository
     this.xpService = xpService
+    this.achievementCheckerService = achievementCheckerService
   }
 
   async list(userId) {
@@ -83,6 +84,7 @@ export class HabitService {
       }
 
       const streak = await this.habitLogRepository.calculateStreak(habit.id, client)
+      const achievementsUnlocked = await this.achievementCheckerService.checkAndUnlock(userId, client)
       await client.query('COMMIT')
 
       return {
@@ -90,6 +92,11 @@ export class HabitService {
         completed,
         streak,
         ...rewards,
+        achievementsUnlocked: achievementsUnlocked.map((a) => ({
+          code: a.code,
+          title: a.title,
+          xpReward: a.xpReward,
+        })),
       }
     } catch (err) {
       await client.query('ROLLBACK')

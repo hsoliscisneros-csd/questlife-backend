@@ -16,7 +16,7 @@ info:
 
     **Reportes y cards:** el backend solo devuelve JSON estructurado.
     El frontend renderiza gráficas y cards.
-  version: 0.2.0
+  version: 0.3.0
   contact:
     name: QuestLife Team
 
